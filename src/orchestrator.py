@@ -19,6 +19,9 @@ from .services.webhook import WebhookNotifier
 from .services.wechat import WeChatNotifier
 from .scrapers.base import BaseScraper
 from .scrapers.github import GitHubScraper
+from .scrapers.github_search import GitHubSearchScraper
+from .scrapers.binance import BinanceAnnouncementScraper
+from .scrapers.defillama import DefiLlamaScraper
 from .scrapers.hackernews import HackerNewsScraper
 from .scrapers.rss import RSSScraper
 from .scrapers.reddit import RedditScraper
@@ -467,6 +470,21 @@ class HorizonOrchestrator:
                 hn_scraper = HackerNewsScraper(self.config.sources.hackernews, client)
                 tasks.append(self._fetch_with_progress("Hacker News", hn_scraper, since))
 
+            # New GitHub repositories (public search)
+            if self.config.sources.github_search.enabled:
+                github_search_scraper = GitHubSearchScraper(self.config.sources.github_search, client)
+                tasks.append(self._fetch_with_progress("GitHub Search", github_search_scraper, since))
+
+            # Binance product announcements
+            if self.config.sources.binance.enabled:
+                binance_scraper = BinanceAnnouncementScraper(self.config.sources.binance, client)
+                tasks.append(self._fetch_with_progress("Binance", binance_scraper, since))
+
+            # DefiLlama protocols listed inside the window
+            if self.config.sources.defillama.enabled:
+                defillama_scraper = DefiLlamaScraper(self.config.sources.defillama, client)
+                tasks.append(self._fetch_with_progress("DefiLlama", defillama_scraper, since))
+
             # RSS feeds
             if self.config.sources.rss:
                 from .extractors import ExtractorRegistry
@@ -750,6 +768,9 @@ class HorizonOrchestrator:
                 if dup_idx == primary_idx:
                     continue
                 dup = items[dup_idx]
+                # Remember what was folded in. A caller that shows every item it
+                # saw needs to say where a dropped duplicate went.
+                primary.metadata.setdefault("merged_item_ids", []).append(dup.id)
                 # Merge the duplicate's source text before the primary's community
                 # comments so later stages still read it as source content
                 primary_parts = split_content(primary.content)

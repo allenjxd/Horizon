@@ -20,6 +20,8 @@ class SourceType(str, Enum):
     OSSINSIGHT = "ossinsight"
     GDELT = "gdelt"
     GOOGLE_NEWS = "google_news"
+    BINANCE = "binance"
+    DEFILLAMA = "defillama"
 
 
 class SourceDefinition(NamedTuple):
@@ -499,10 +501,68 @@ class GoogleNewsConfig(BaseModel):
     profile: ProfileRoute = None
 
 
+class GitHubSearchConfig(BaseModel):
+    """New GitHub repositories found through the public search API.
+
+    ``github`` follows chosen users and repositories; this one finds
+    repositories created inside the collection window, the way buzz does.
+    """
+
+    enabled: bool = False
+    min_stars: int = Field(default=20, ge=0)
+    keyword_min_stars: int = Field(default=10, ge=0)
+    keywords: List[str] = Field(default_factory=list)
+    # topic -> minimum stars
+    topics: Dict[str, int] = Field(
+        default_factory=lambda: {"saas": 5, "productivity": 5, "cli": 8, "webapp": 5}
+    )
+    per_query: int = Field(default=10, ge=1, le=100)
+    category: Optional[str] = None
+    profile: ProfileRoute = None
+
+
+class BinanceConfig(BaseModel):
+    """Binance public announcement list for one catalog.
+
+    Catalog 49 is product and wallet news. Contract listings are filtered by
+    title because they are not products.
+    """
+
+    enabled: bool = False
+    catalog_id: int = 49
+    page_size: int = Field(default=20, ge=1, le=100)
+    max_items: int = Field(default=15, ge=1, le=100)
+    exclude_words: List[str] = Field(
+        default_factory=lambda: [
+            "perpetual",
+            "futures",
+            "margin",
+            "monitoring tag",
+            "collateral",
+            "dividend",
+            "seed tag",
+        ]
+    )
+    category: Optional[str] = None
+    profile: ProfileRoute = None
+
+
+class DefiLlamaConfig(BaseModel):
+    """Protocols DefiLlama listed inside the collection window."""
+
+    enabled: bool = False
+    max_items: int = Field(default=60, ge=1, le=500)
+    category: Optional[str] = None
+    profile: ProfileRoute = None
+
+
 class SourcesConfig(BaseModel):
     """All sources configuration."""
 
     github: List[GitHubSourceConfig] = Field(default_factory=list)
+    github_search: GitHubSearchConfig = Field(default_factory=GitHubSearchConfig)
+    binance: BinanceConfig = Field(default_factory=BinanceConfig)
+    defillama: DefiLlamaConfig = Field(default_factory=DefiLlamaConfig)
     hackernews: HackerNewsConfig = Field(default_factory=HackerNewsConfig)
     rss: List[RSSSourceConfig] = Field(default_factory=list)
     reddit: RedditConfig = Field(default_factory=RedditConfig)
