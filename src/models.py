@@ -43,6 +43,8 @@ SOURCE_REGISTRY = {
     SourceType.OSSINSIGHT.value: SourceDefinition("ossinsight"),
     SourceType.GDELT.value: SourceDefinition("gdelt"),
     SourceType.GOOGLE_NEWS.value: SourceDefinition("google_news"),
+    SourceType.BINANCE.value: SourceDefinition("binance"),
+    SourceType.DEFILLAMA.value: SourceDefinition("defillama"),
 }
 
 ProfileRoute = Optional[Union[str, List[str]]]

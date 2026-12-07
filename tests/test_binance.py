@@ -64,7 +64,8 @@ def test_parses_announcements_into_content_items() -> None:
     assert item.source_type.value == "binance"
     assert item.title == "币安钱包上线新功能"
     assert str(item.url) == "https://www.binance.com/en/support/announcement/detail/abc"
-    assert item.published_at == published
+    # The API sends milliseconds, so the time is exact to the millisecond.
+    assert item.published_at == datetime.fromtimestamp(_ms(published) / 1000, tz=timezone.utc)
     assert item.profile == "product-signal"
     assert item.metadata["feed_name"] == "币安公告"
     assert item.metadata["catalog_id"] == 49
@@ -76,8 +77,8 @@ def test_contract_listings_are_dropped_by_title() -> None:
     published = since + timedelta(hours=2)
     client = _client(
         [
-            _article("fut", "币安将上线 XYZ 永续合约"),
-            _article("spot", "币安现货新增 XYZ"),
+            _article("fut", "Binance Futures Will List XYZ Perpetual"),
+            _article("spot", "Binance Will List XYZ"),
         ],
         {
             "fut": {"body": "x", "publishDate": _ms(published)},
@@ -88,7 +89,7 @@ def test_contract_listings_are_dropped_by_title() -> None:
 
     items = asyncio.run(scraper.fetch(since)).items
 
-    assert [item.title for item in items] == ["币安现货新增 XYZ"]
+    assert [item.title for item in items] == ["Binance Will List XYZ"]
 
 
 def test_announcements_published_before_the_window_are_dropped() -> None:

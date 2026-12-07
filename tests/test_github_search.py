@@ -59,7 +59,7 @@ def test_parses_repositories_into_content_items() -> None:
     assert item.id == "github:repo:a/b"
     assert item.source_type.value == "github"
     assert item.title == "a/b"
-    assert str(item.url) == "https://b.example"
+    assert str(item.url) == "https://b.example/"
     assert item.author == "a"
     assert item.published_at == since + timedelta(hours=1)
     assert item.profile == "product-signal"
@@ -150,8 +150,9 @@ def test_a_refused_query_is_recorded_and_the_others_still_run(monkeypatch) -> No
     result = asyncio.run(scraper.fetch(since))
 
     assert [item.title for item in result.items] == ["a/b"]
-    assert len(result.failures) == 1
-    assert "403" in next(iter(result.failures.values()))
+    # The refused query is the general one; the topic query still ran.
+    assert list(result.failures) == [f"stars:>20 created:>{since.date().isoformat()}"]
+    assert "HTTPStatusError" in next(iter(result.failures.values()))
 
 
 def test_disabled_config_returns_empty() -> None:

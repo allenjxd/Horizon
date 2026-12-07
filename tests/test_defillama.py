@@ -52,7 +52,8 @@ def test_parses_new_protocols_into_content_items() -> None:
     assert item.source_type.value == "defillama"
     assert item.title == "Acme"
     assert str(item.url) == "https://defillama.com/protocol/acme"
-    assert item.published_at == listed
+    # The API sends whole seconds, so the time is exact to the second.
+    assert item.published_at == listed.replace(microsecond=0)
     assert item.profile == "product-signal"
     assert item.metadata["feed_name"] == "DefiLlama"
     assert item.metadata["tvl"] == 1234567

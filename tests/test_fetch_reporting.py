@@ -64,6 +64,9 @@ def make_sources(**overrides):  # type: ignore[no-untyped-def]
         "ossinsight": SimpleNamespace(enabled=False),
         "gdelt": None,
         "google_news": None,
+        "github_search": SimpleNamespace(enabled=False),
+        "binance": SimpleNamespace(enabled=False),
+        "defillama": SimpleNamespace(enabled=False),
     }
     values.update(overrides)
     return SimpleNamespace(**values)

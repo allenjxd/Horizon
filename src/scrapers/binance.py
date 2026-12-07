@@ -6,6 +6,7 @@ filtered by title because they are not products.
 """
 
 import asyncio
+import json
 from datetime import datetime, timezone
 from typing import List, Optional, Tuple
 
@@ -124,8 +125,7 @@ class BinanceAnnouncementScraper(BaseScraper):
         if not isinstance(data, dict):
             raise ValueError(f"Binance detail for {code} has no data")
 
-        body_html = data.get("body") or ""
-        text = " ".join(BeautifulSoup(body_html, "html.parser").get_text(" ").split())
+        text = _plain_text(data.get("body") or "")
         published = self._publish_time(data.get("publishDate"))
         return text[:MAX_BODY_CHARS], published
 
@@ -140,3 +140,40 @@ class BinanceAnnouncementScraper(BaseScraper):
             return datetime.fromtimestamp(stamp / 1000, tz=timezone.utc)
         except (OverflowError, OSError, ValueError):
             return None
+
+
+# The nodes the rich-text body uses for a block of text.
+_BLOCK_TAGS = {
+    "p", "div", "li", "ul", "ol", "blockquote", "table", "tr",
+    "h1", "h2", "h3", "h4", "h5", "h6",
+}
+
+
+def _text_from_nodes(node) -> str:
+    """The text of one node of the rich-text body, blocks ending in a line break."""
+    if isinstance(node, list):
+        return "".join(_text_from_nodes(child) for child in node)
+    if not isinstance(node, dict):
+        return ""
+    own = ""
+    if node.get("node") == "text" and isinstance(node.get("text"), str):
+        own = node["text"]
+    text = f"{own}{_text_from_nodes(node.get('child') or [])}"
+    if node.get("node") == "element" and str(node.get("tag") or "").lower() in _BLOCK_TAGS:
+        return f"{text}\n"
+    return text
+
+
+def _plain_text(body: str) -> str:
+    """The article text.
+
+    The API sends a rich-text node tree as JSON, not HTML; reading it as HTML
+    leaves the JSON itself as the text. Older articles are HTML.
+    """
+    text = (body or "").strip()
+    if text.startswith("{"):
+        try:
+            return " ".join(_text_from_nodes(json.loads(text)).split())
+        except ValueError:
+            pass
+    return " ".join(BeautifulSoup(text, "html.parser").get_text(" ").split())
