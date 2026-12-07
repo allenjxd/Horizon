@@ -1,7 +1,7 @@
 {
   "id": "scarce-narrative",
-  "name": "稀缺叙事",
-  "display_names": { "zh": "稀缺叙事" },
+  "name": "Scarce Narrative",
+  "display_names": { "zh": "稀缺叙事", "en": "Scarce Narrative" },
   "match": "match.md",
   "analysis": "analysis.md",
   "content": {

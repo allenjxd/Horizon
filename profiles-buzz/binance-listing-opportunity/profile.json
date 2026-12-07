@@ -1,7 +1,7 @@
 {
   "id": "binance-listing-opportunity",
-  "name": "上币安代币机会",
-  "display_names": { "zh": "上币安代币机会" },
+  "name": "Binance Listing Opportunity",
+  "display_names": { "zh": "上币安代币机会", "en": "Binance Listing Opportunity" },
   "match": "match.md",
   "analysis": "analysis.md",
   "content": {

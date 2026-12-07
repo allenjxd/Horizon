@@ -1,7 +1,7 @@
 {
   "id": "investment-opportunity",
-  "name": "投资机会",
-  "display_names": { "zh": "投资机会" },
+  "name": "Investment Opportunity",
+  "display_names": { "zh": "投资机会", "en": "Investment Opportunity" },
   "match": "match.md",
   "analysis": "analysis.md",
   "content": {
