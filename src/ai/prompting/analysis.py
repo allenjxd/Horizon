@@ -27,7 +27,7 @@ Return valid JSON only:
   "score": <number from 0 to 10>,
   "reason": "<用简体中文写的一句话说明>",
   "summary": "<一句简体中文摘要>",
-  "tags": ["<简体中文标签>", "..."]
+  "tags": ["<标签，形式照画像给的示例>", "..."]
 }}"""
 
 

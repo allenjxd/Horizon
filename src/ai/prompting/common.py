@@ -11,5 +11,5 @@ EVIDENCE_RULES = """- Never invent facts, names, versions, dates, numbers, perfo
 OUTPUT_LANGUAGE_RULE = (
     "Write every field of your output in Simplified Chinese, whatever language the "
     "item is written in. Keep product, company, project and person names in their "
-    "original form."
+    "original form. Tags follow the examples the profile gives."
 )
