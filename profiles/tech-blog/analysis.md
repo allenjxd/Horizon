@@ -14,4 +14,4 @@ Evaluate whether a long-form piece rewards careful reading for someone who build
 
 Consider the motivating problem, originality, depth, evidence, honesty about tradeoffs, and whether a builder or creator could apply the lesson this week. Do not reward length, marketing language, or reputation by themselves.
 
-Use three to five specific topic tags such as `ai-tools`, `vibecoding`, `web3`, `product`, `creator`, or `tech`.
+Use three to five specific topic tags in Simplified Chinese, such as `AI 工具`, `氛围编程`, `Web3`, `产品`, `创作者`, or `科技`.

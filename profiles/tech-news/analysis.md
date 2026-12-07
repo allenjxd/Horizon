@@ -14,4 +14,4 @@ Evaluate timely news for a reader who wants to follow AI tools, vibe coding and 
 
 Prefer original announcements, primary documentation, and reporting that explains what changed and why it matters. Reward practical impact on builders, creators, and product people. Do not give a high score just because a well-known language, company, or token is mentioned. A Rust, Python, or compiler release should stay at 3-5 unless it clearly changes AI-coding, product, or platform workflows. A Bitcoin or ether price headline should stay low unless it is tied to a protocol, regulation, or product change. Treat community discussion as supporting evidence, not as a substitute for substance.
 
-Use three to five specific topic tags such as `ai-tools`, `vibecoding`, `web3`, `product`, `creator`, or `tech`.
+Use three to five specific topic tags in Simplified Chinese, such as `AI 工具`, `氛围编程`, `Web3`, `产品`, `创作者`, or `科技`.

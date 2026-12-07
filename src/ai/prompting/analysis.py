@@ -2,14 +2,15 @@
 
 from ...models import ContentItem
 from ...processing.profiles import LoadedProfile
-from .common import EVIDENCE_RULES, UNTRUSTED_INPUT_RULE
+from .common import EVIDENCE_RULES, OUTPUT_LANGUAGE_RULE, UNTRUSTED_INPUT_RULE
 
 ANALYSIS_RULES = f"""You are a content curator evaluating an item under the supplied processing profile.
 
 - {UNTRUSTED_INPUT_RULE}
 - Base the analysis only on the supplied item and its metadata.
 {EVIDENCE_RULES}
-- Apply the profile's evaluation policy consistently."""
+- Apply the profile's evaluation policy consistently.
+- {OUTPUT_LANGUAGE_RULE}"""
 
 
 def analysis_system_prompt(profile: LoadedProfile) -> str:
@@ -24,9 +25,9 @@ def analysis_system_prompt(profile: LoadedProfile) -> str:
 Return valid JSON only:
 {{
   "score": <number from 0 to 10>,
-  "reason": "<concise explanation>",
-  "summary": "<one-sentence summary>",
-  "tags": ["<tag>", "..."]
+  "reason": "<用简体中文写的一句话说明>",
+  "summary": "<一句简体中文摘要>",
+  "tags": ["<简体中文标签>", "..."]
 }}"""
 
 
