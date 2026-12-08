@@ -1,0 +1,18 @@
+{
+  "id": "unclassified",
+  "name": "Unclassified",
+  "display_names": { "zh": "未分类", "en": "Unclassified" },
+  "match": "match.md",
+  "analysis": "analysis.md",
+  "content": {
+    "analysis_max_chars": 4000,
+    "enrichment_max_chars": 8000,
+    "sampling": "prefix"
+  },
+  "enrichment": {
+    "prompt": "enrichment.md",
+    "blocks": [
+      { "id": "note", "type": "section", "tools": [], "primary": true }
+    ]
+  }
+}
