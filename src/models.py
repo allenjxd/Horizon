@@ -210,6 +210,9 @@ class AIConfig(BaseModel):
     analysis_concurrency: int = 1
     enrichment_concurrency: int = 1
     languages: List[str] = Field(default_factory=lambda: ["en"])
+    # USD per million tokens. Unset means cost is not worked out for a call.
+    price_input_usd_per_mtok: Optional[float] = None
+    price_output_usd_per_mtok: Optional[float] = None
     # Azure OpenAI specific; required when provider == AZURE
     azure_endpoint_env: Optional[str] = None
     api_version: Optional[str] = None
