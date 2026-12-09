@@ -1,0 +1,18 @@
+{
+  "id": "new-chain",
+  "name": "New Chain",
+  "display_names": {
+    "zh": "新的链"
+  },
+  "analysis": "analysis.md",
+  "enrichment": {
+    "prompt": "output.md",
+    "blocks": [
+      {
+        "id": "fields",
+        "type": "section",
+        "primary": true
+      }
+    ]
+  }
+}

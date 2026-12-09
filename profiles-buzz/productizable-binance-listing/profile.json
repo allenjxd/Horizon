@@ -1,0 +1,18 @@
+{
+  "id": "productizable-binance-listing",
+  "name": "Productizable Binance Listing Narrative",
+  "display_names": {
+    "zh": "可产品化并发币上币安的叙事"
+  },
+  "analysis": "analysis.md",
+  "enrichment": {
+    "prompt": "output.md",
+    "blocks": [
+      {
+        "id": "fields",
+        "type": "section",
+        "primary": true
+      }
+    ]
+  }
+}

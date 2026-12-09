@@ -1,25 +1,18 @@
 {
   "id": "investment-opportunity",
   "name": "Investment Opportunity",
-  "display_names": { "zh": "投资机会", "en": "Investment Opportunity" },
-  "match": "match.md",
-  "analysis": "analysis.md",
-  "content": {
-    "analysis_max_chars": 4000,
-    "enrichment_max_chars": 8000,
-    "sampling": "prefix"
+  "display_names": {
+    "zh": "投资机会"
   },
+  "analysis": "analysis.md",
   "enrichment": {
-    "prompt": "enrichment.md",
+    "prompt": "output.md",
     "blocks": [
-      { "id": "what_the_company_or_project_is", "type": "section", "tools": [], "primary": true },
-      { "id": "problem_and_why_now", "type": "section", "tools": [] },
-      { "id": "approach_differentiation", "type": "section", "tools": [] },
-      { "id": "stage_and_traction", "type": "section", "tools": [] },
-      { "id": "team_signals", "type": "section", "tools": [] },
-      { "id": "fundraising_status", "type": "section", "tools": [] },
-      { "id": "investability_notes", "type": "section", "tools": [] },
-      { "id": "school_fun_optional", "type": "section", "tools": [], "optional": true }
+      {
+        "id": "fields",
+        "type": "section",
+        "primary": true
+      }
     ]
   }
 }

@@ -1,25 +1,18 @@
 {
   "id": "scarce-narrative",
   "name": "Scarce Narrative",
-  "display_names": { "zh": "稀缺叙事", "en": "Scarce Narrative" },
-  "match": "match.md",
-  "analysis": "analysis.md",
-  "content": {
-    "analysis_max_chars": 4000,
-    "enrichment_max_chars": 8000,
-    "sampling": "prefix"
+  "display_names": {
+    "zh": "稀缺叙事"
   },
+  "analysis": "analysis.md",
   "enrichment": {
-    "prompt": "enrichment.md",
+    "prompt": "output.md",
     "blocks": [
-      { "id": "idea_essence", "type": "section", "tools": [], "primary": true },
-      { "id": "why_scarce_or_ahead", "type": "section", "tools": [] },
-      { "id": "market_gap", "type": "section", "tools": [] },
-      { "id": "future_demand_hypothesis", "type": "section", "tools": [] },
-      { "id": "hard_parts", "type": "section", "tools": [] },
-      { "id": "adjacent_work", "type": "section", "tools": [], "optional": true },
-      { "id": "research_or_build_angle", "type": "section", "tools": [], "optional": true },
-      { "id": "school_fun_optional", "type": "section", "tools": [], "optional": true }
+      {
+        "id": "fields",
+        "type": "section",
+        "primary": true
+      }
     ]
   }
 }
