@@ -788,10 +788,12 @@ def _product_defillama(item) -> dict | None:
         metrics.append({"key": "tvl_usd", "value": tvl, "unit": "usd", "source_url": str(item.url), "grade": "A", "note": "锁仓金额，不是收入或用户数。"})
     if change is not None:
         metrics.append({"key": "change_7d_pct", "value": change, "unit": "percent", "source_url": str(item.url), "grade": "A", "note": "DefiLlama 的 7 日 TVL 变化，不是用户增长。"})
+    protocol_url = str(meta.get("url") or "").strip()
+    website = protocol_url if protocol_url.startswith("http") else str(item.url)
     return {
         "dedupe_key": f"defillama:{slug}",
         "name": str(item.title or slug),
-        "website": str(item.url),
+        "website": website,
         "positioning": (f"{category} 协议" if category else str(item.title or slug))[:1000],
         "description": (item.content or "")[:4000],
         "form": "Protocol",

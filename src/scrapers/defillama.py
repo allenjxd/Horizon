@@ -90,6 +90,7 @@ class DefiLlamaScraper(BaseScraper):
             metadata={
                 "feed_name": "DefiLlama",
                 "slug": slug,
+                "url": (row.get("url") or "").strip(),
                 "tvl": tvl,
                 "change_7d": change,
                 "llama_category": category,
