@@ -719,6 +719,7 @@ def _product_record(product: dict, item) -> dict:
         "category_web": _product_category(product),
         "open_source": True if form == "仓库" else None,
         "token_symbol": product["token"],
+        "chains": product["chains"],
         "discovery_source": "Horizon",
         "evidence": product["evidence"],
         "first_seen_at": published or fetched,
