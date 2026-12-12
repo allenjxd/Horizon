@@ -31,6 +31,7 @@ import fcntl
 import urllib.parse
 import json
 import os
+import re
 import sys
 import time
 from types import SimpleNamespace
@@ -48,25 +49,29 @@ MAX_CONTENT_CHARS = 4000
 # The product half of the same classification answer. A product is only taken
 # when the item names one and can quote the sentence that says so; the other
 # fields come from that item and are left empty when the material has none.
-PRODUCT_PROMPT = """# 产品识别
-除了 types，还要在同一个 JSON 里给出 product 字段；没有具体产品就输出 "product": null。
-有具体产品/项目时，输出：
-{"name": "", "website": "", "positioning": "", "form": "", "chains": [], "token": "", "evidence": ""}
-- name：产品名，必须是专有名词；AI、agent、稳定币、DeFi 这类类别词不算。
-- 判定条件：它在本文里有产品行为（上线、发布、开源、融资、开放注册、给出官网，或本文在介绍它），并且能用 evidence 引一句原文。
-- website：正文里出现的官网链接，没有就空。
-- positioning：用原文一句话说清它是什么。
-- form：仓库 / 协议 / 网页应用 / 移动应用 / 其他。
-- chains：本文提到它所在的链，只能用「已有链库」里的名字；没提到给空数组。
-- token：代币符号，没有就空。
-- evidence：判断依据的原文句子，必须来自本文。
-只有 name 和 evidence 同时有内容才算识别到产品；其余字段材料没有就留空。"""
-
 WEB3_WORDS = (
     "ethereum", "solana", "web3", "crypto", "defi", "blockchain",
     "onchain", "on-chain", "token", "wallet", "nft", "bitcoin", "chain",
 )
-FORM_TYPES = {"仓库": "repository", "协议": "protocol"}
+
+# The same mapping the internal collector uses for DefiLlama categories.
+LLAMA_SECTOR = {
+    "Dexs": "DeFi", "Dex": "DeFi", "Lending": "DeFi", "Liquid Staking": "DeFi",
+    "Liquid Restaking": "DeFi", "Yield": "DeFi", "Yield Aggregator": "DeFi",
+    "Derivatives": "DeFi", "CDP": "DeFi", "Basis Trading": "DeFi",
+    "Bridge": "跨链", "Chain": "公链", "RWA": "RWA", "Gaming": "GameFi",
+}
+
+# The hosts a Show HN entry cannot belong to as a product website.
+BLOCKED_HOSTS = {
+    "github.com", "twitter.com", "x.com", "medium.com", "youtube.com", "youtu.be",
+    "notion.so", "notion.site", "substack.com", "linkedin.com", "t.me",
+    "discord.gg", "reddit.com", "news.ycombinator.com", "producthunt.com",
+    "google.com", "wikipedia.org",
+}
+SHARED_SUFFIXES = ("github.io", "vercel.app", "netlify.app", "pages.dev", "herokuapp.com")
+
+SHOW_HN = re.compile(r"^show\s*hn\s*[:\-–—]\s*", re.IGNORECASE)
 
 # Which stage a model call belongs to, read from its system prompt. The
 # prompts are Horizon's own; if one changes, the call shows as `other`.
@@ -277,7 +282,6 @@ def _system_prompt(profiles_dir: Path, types: list[dict]) -> str:
             for row in chains
         ]
         parts.append("# 已有链库\n" + "\n".join(lines))
-    parts.append(PRODUCT_PROMPT)
     return "\n\n".join(parts)
 
 
@@ -657,82 +661,244 @@ def _run_record(recorder: AiCallRecorder, config, started_at: datetime, finished
     }
 
 
-def _product_of(result: dict) -> dict | None:
-    """The product block one item's answer named, or None.
+def _web3_category(*texts) -> str:
+    blob = " ".join(str(text or "") for text in texts).casefold()
+    return "web3" if any(word in blob for word in WEB3_WORDS) else "web2"
 
-    A name alone is not enough: the answer has to quote the sentence that
-    makes this a product, or the product would be an invention of the model.
-    """
-    value = result.get("product") if isinstance(result, dict) else None
-    if not isinstance(value, dict):
-        return None
-    name = " ".join(str(value.get("name") or "").split())
-    evidence = " ".join(str(value.get("evidence") or "").split())
-    if not name or not evidence:
-        return None
-    if name.casefold() in {"ai", "agent", "defi", "稳定币", "区块链", "加密货币"}:
-        return None
-    chains = [str(item).strip() for item in value.get("chains") or [] if str(item).strip()]
+
+def _host_of(url: str) -> str:
+    try:
+        return urllib.parse.urlsplit(url).hostname or ""
+    except ValueError:
+        return ""
+
+
+def _shared_host(host: str) -> bool:
+    if not host or host in BLOCKED_HOSTS:
+        return True
+    return any(host == suffix or host.endswith("." + suffix) for suffix in SHARED_SUFFIXES)
+
+
+def _usable_alias(alias: str) -> bool:
+    """The same length rules the internal tagger uses, so 6-char words do not match everything."""
+    text = (alias or "").strip()
+    if len(text) < 4:
+        return False
+    if re.search(r"[\u4e00-\u9fff]", text):
+        return True
+    if any(mark in text for mark in (" ", "/", "-")):
+        return len(text) >= 5
+    return len(text) >= 6
+
+
+def _stage_github(stars: int, created: str) -> tuple[str, str]:
+    if stars >= 5000:
+        return "Scaling", f"GitHub Star {stars}。阶段按 Star 阈值，不是收入证明"
+    if stars >= 500:
+        return "Traction", f"GitHub Star {stars}。Star 是开发者关注，不是用户量"
+    if stars >= 50:
+        return "Launched", f"公开仓库，GitHub Star {stars}"
+    if created:
+        return "Building", f"仓库创建于 {created}，GitHub Star {stars}"
+    return "Concept", "还没有外部状态证据"
+
+
+def _stage_llama(tvl) -> tuple[str, str]:
+    if tvl is None:
+        return "Launched", "DefiLlama 已收录，但没有 TVL"
+    if tvl >= 1_000_000_000:
+        return "Mature", f"TVL {tvl:.0f} 美元。阶段只依据 TVL 阈值，不是收入"
+    if tvl >= 100_000_000:
+        return "Scaling", f"TVL {tvl:.0f} 美元。阶段只依据 TVL 阈值"
+    if tvl >= 1_000_000:
+        return "Traction", f"TVL {tvl:.0f} 美元。阶段只依据 TVL 阈值"
+    return "Launched", f"TVL {tvl:.0f} 美元。阶段只依据 TVL 阈值"
+
+
+def _mention_of(item) -> dict:
     return {
-        "name": name[:300],
-        "website": str(value.get("website") or "").strip()[:1000],
-        "positioning": " ".join(str(value.get("positioning") or "").split())[:1000],
-        "form": str(value.get("form") or "").strip()[:32],
+        "external_id": str(item.id),
+        "title": item.title,
+        "url": str(item.url),
+        "source_name": _source_line(item),
+        "published_at": item.published_at.isoformat() if item.published_at else "",
+        "fetched_at": item.fetched_at.isoformat() if item.fetched_at else "",
+    }
+
+
+def _product_github(item) -> dict | None:
+    meta = item.metadata or {}
+    full = str(meta.get("repo") or "").strip()
+    # A followed repository's release is not a new repository; only the search
+    # results carry stars.
+    if not full or "stars" not in meta:
+        return None
+    stars = int(meta.get("stars") or 0)
+    html_url = f"https://github.com/{full}"
+    website = str(item.url) if str(item.url).startswith("http") else html_url
+    pieces = str(item.content or "").split("\n\n", 1)
+    description = pieces[1].strip() if len(pieces) == 2 else ""
+    created = item.published_at.date().isoformat() if item.published_at else ""
+    stage, reason = _stage_github(stars, created)
+    tech = [meta.get("language") or ""] + [str(topic) for topic in meta.get("topics") or []]
+    return {
+        "dedupe_key": f"github:{full}",
+        "name": full,
+        "website": website,
+        "positioning": (description or full)[:1000],
+        "description": description[:4000],
+        "form": "Repository",
+        "product_type": "repository",
+        "category_web": _web3_category(full, description),
+        "sector": "",
+        "open_source": True,
+        "token_symbol": "",
+        "chains": [],
+        "tech_stack": ", ".join(part for part in tech if part),
+        "founded_at": created,
+        "lifecycle": stage,
+        "lifecycle_reason": reason,
+        "discovery_source": "GitHub",
+        "metrics": [
+            {
+                "key": "github_stars", "value": stars, "unit": "stars",
+                "source_url": html_url, "grade": "A",
+                "note": "Star 是开发者关注，不是用户量。",
+            }
+        ],
+        "_aliases": [full, full.split("/")[-1]],
+    }
+
+
+def _product_defillama(item) -> dict | None:
+    meta = item.metadata or {}
+    slug = str(meta.get("slug") or "").strip()
+    if not slug:
+        return None
+    tvl = meta.get("tvl")
+    change = meta.get("change_7d")
+    tvl = float(tvl) if isinstance(tvl, (int, float)) and not isinstance(tvl, bool) else None
+    change = float(change) if isinstance(change, (int, float)) and not isinstance(change, bool) else None
+    category = str(meta.get("llama_category") or "")
+    chains = [part.strip() for part in str(meta.get("chains") or "").split(",") if part.strip()]
+    symbol = str(meta.get("symbol") or "").strip()
+    stage, reason = _stage_llama(tvl)
+    metrics = []
+    if tvl is not None:
+        metrics.append({"key": "tvl_usd", "value": tvl, "unit": "usd", "source_url": str(item.url), "grade": "A", "note": "锁仓金额，不是收入或用户数。"})
+    if change is not None:
+        metrics.append({"key": "change_7d_pct", "value": change, "unit": "percent", "source_url": str(item.url), "grade": "A", "note": "DefiLlama 的 7 日 TVL 变化，不是用户增长。"})
+    return {
+        "dedupe_key": f"defillama:{slug}",
+        "name": str(item.title or slug),
+        "website": str(item.url),
+        "positioning": (f"{category} 协议" if category else str(item.title or slug))[:1000],
+        "description": (item.content or "")[:4000],
+        "form": "Protocol",
+        "product_type": "protocol",
+        "category_web": "web3",
+        "sector": LLAMA_SECTOR.get(category, category or "未分类"),
+        "open_source": None,
+        "token_symbol": symbol,
         "chains": chains,
-        "token": str(value.get("token") or "").strip().lstrip("$")[:32],
-        "evidence": evidence[:500],
+        "tech_stack": ", ".join(chains),
+        "founded_at": item.published_at.date().isoformat() if item.published_at else "",
+        "lifecycle": stage,
+        "lifecycle_reason": reason,
+        "discovery_source": "DefiLlama",
+        "metrics": metrics,
+        "_aliases": [str(item.title or slug)],
     }
 
 
-def _product_key(product: dict) -> str:
-    """官网域名 → 代币 → 规范化名称：the same product keeps one key."""
-    website = product.get("website") or ""
-    if website.startswith("http"):
-        host = urllib.parse.urlsplit(website).hostname or ""
-        if host:
-            return f"domain:{host}"
-    if product.get("token"):
-        return f"token:{product['token'].casefold()}"
-    return "name:" + " ".join(product["name"].casefold().split())
-
-
-def _product_category(product: dict) -> str:
-    blob = f"{product.get('name') or ''} {product.get('positioning') or ''}".casefold()
-    if product.get("chains") or product.get("token") or any(word in blob for word in WEB3_WORDS):
-        return "web3"
-    return "web2"
-
-
-def _product_record(product: dict, item) -> dict:
-    """One product as buzz stores it, plus the mention of the item that named it."""
-    published = item.published_at.isoformat() if item.published_at else ""
-    fetched = item.fetched_at.isoformat() if item.fetched_at else ""
-    form = product["form"]
+def _product_show_hn(item) -> dict | None:
+    title = str(item.title or "").strip()
+    if not SHOW_HN.match(title):
+        return None
+    url = str(item.url or "")
+    host = _host_of(url)
+    if _shared_host(host):
+        return None
+    name = SHOW_HN.sub("", title).strip() or host
     return {
-        "dedupe_key": _product_key(product),
-        "name": product["name"],
-        "website": product["website"],
-        "positioning": product["positioning"],
-        "description": product["positioning"],
-        "form": form,
-        "product_type": FORM_TYPES.get(form, "app"),
-        "category_web": _product_category(product),
-        "open_source": True if form == "仓库" else None,
-        "token_symbol": product["token"],
-        "chains": product["chains"],
-        "discovery_source": "Horizon",
-        "evidence": product["evidence"],
-        "first_seen_at": published or fetched,
-        "last_seen_at": published or fetched,
-        "mention": {
-            "external_id": str(item.id),
-            "title": item.title,
-            "url": str(item.url),
-            "source_name": _source_line(item),
-            "published_at": published,
-            "fetched_at": fetched,
-        },
+        "dedupe_key": f"domain:{host}",
+        "name": name[:300],
+        "website": url,
+        "positioning": title[:1000],
+        "description": (item.content or "")[:4000],
+        "form": "Web App",
+        "product_type": "app",
+        "category_web": _web3_category(title, item.content),
+        "sector": "",
+        "open_source": None,
+        "token_symbol": "",
+        "chains": [],
+        "tech_stack": "",
+        "founded_at": item.published_at.date().isoformat() if item.published_at else "",
+        "lifecycle": "Launched",
+        "lifecycle_reason": "Hacker News Show HN 帖子。阶段只说明它被公开贴出",
+        "discovery_source": "Show HN",
+        "metrics": [],
+        "_aliases": [name],
     }
+
+
+def _structured_products(items: list, kept: set[str]) -> dict[str, dict]:
+    """Products from the same three structured sources the internal collectors use."""
+    products: dict[str, dict] = {}
+    mentioned: dict[str, set[str]] = {}
+    for item in items:
+        if str(item.id) not in kept:
+            continue
+        record = _product_github(item) or _product_defillama(item) or _product_show_hn(item)
+        if record is None:
+            continue
+        key = record["dedupe_key"]
+        seen = item.published_at.isoformat() if item.published_at else (item.fetched_at.isoformat() if item.fetched_at else "")
+        current = products.get(key)
+        if current is None:
+            current = {field: value for field, value in record.items() if field != "_aliases"}
+            current["first_seen_at"] = seen
+            current["last_seen_at"] = seen
+            current["mentions"] = []
+            current["_aliases"] = list(record.get("_aliases") or [record["name"]])
+            products[key] = current
+            mentioned[key] = set()
+        else:
+            for field in ("name", "website", "positioning", "description", "form",
+                          "product_type", "category_web", "sector", "open_source",
+                          "token_symbol", "tech_stack", "founded_at", "lifecycle",
+                          "lifecycle_reason", "discovery_source"):
+                if current.get(field) in (None, "") and record.get(field) not in (None, ""):
+                    current[field] = record[field]
+            for field in ("first_seen_at", "last_seen_at"):
+                values = [value for value in (current.get(field), seen) if value]
+                if values:
+                    current[field] = min(values) if field == "first_seen_at" else max(values)
+        external_id = str(item.id)
+        if external_id not in mentioned[key]:
+            current["mentions"].append(_mention_of(item))
+            mentioned[key].add(external_id)
+
+    # Any other item that names a product is linked as a mention, the same
+    # alias matching the internal tagger does over title and body.
+    for item in items:
+        if str(item.id) not in kept:
+            continue
+        text = f"{item.title or ''}\n{(item.content or '')[:4000]}".casefold()
+        for key, product in products.items():
+            aliases = [alias for alias in product.get("_aliases") or [] if _usable_alias(alias)]
+            if not aliases or not any(alias.casefold() in text for alias in aliases):
+                continue
+            external_id = str(item.id)
+            if external_id in mentioned[key]:
+                continue
+            product["mentions"].append(_mention_of(item))
+            mentioned[key].add(external_id)
+
+    for product in products.values():
+        product.pop("_aliases", None)
+    return products
 
 
 def build_payload(orchestrator, fetched: int, items: list, results: dict[str, dict], types: list[dict], language: str, hours: int) -> dict:
@@ -751,32 +917,8 @@ def build_payload(orchestrator, fetched: int, items: list, results: dict[str, di
         contents.append(_content(item, entries, types, language, merged_into.get(item_id), none_reason))
     contents = [item for item in contents if item["title"] and item["url"].startswith("http")]
 
-    # Products the items named. One key per product; every naming item becomes
-    # a mention, and the item that names it first sets first_seen_at.
     kept = {item["id"] for item in contents}
-    products: dict[str, dict] = {}
-    for item in items:
-        if str(item.id) not in kept:
-            continue
-        product = _product_of(results.get(str(item.id)) or {})
-        if product is None:
-            continue
-        record = _product_record(product, item)
-        current = products.get(record["dedupe_key"])
-        if current is None:
-            current = {key: value for key, value in record.items() if key != "mention"}
-            current["mentions"] = []
-            products[record["dedupe_key"]] = current
-        else:
-            for key in ("name", "website", "positioning", "description", "form",
-                        "product_type", "category_web", "open_source", "token_symbol"):
-                if current.get(key) in (None, "") and record.get(key) not in (None, ""):
-                    current[key] = record[key]
-            for key in ("first_seen_at", "last_seen_at"):
-                values = [value for value in (current.get(key), record.get(key)) if value]
-                if values:
-                    current[key] = min(values) if key == "first_seen_at" else max(values)
-        current["mentions"].append(record["mention"])
+    products = _structured_products(items, kept)
 
     window = f"过去 {hours} 小时" if hours != 24 else "过去 24 小时"
     return {
